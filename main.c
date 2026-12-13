@@ -340,6 +340,7 @@ void port_init(void) {
 void main(void) {
     uint8_t hour = 12, min = 0, sec = 0;
     uint8_t edit_mode = 0; // 0: clock, 1: hours, 2: mins, 3: night start, 4: night end, 5: brightness, 6: trim
+    bool time_edited = false;
 
     bool colon_enabled = true;
     uint8_t night_start = 23;
@@ -373,7 +374,8 @@ void main(void) {
     btn_idle = read_buttons_raw();
 
     while (1) {
-        if (edit_mode == 0) {
+        /* Keep polling RTC unless user is actively editing hours or minutes */
+        if (edit_mode != 1 && edit_mode != 2) {
             if (++poll_cnt >= 6) {
                 poll_cnt = 0;
                 ds1302_get_time(&hour, &min, &sec);
@@ -382,7 +384,7 @@ void main(void) {
                 if (sec > 59) sec = 0;
 
                 /* Daily digital drift compensation at 03:00 */
-                if (hour == 3 && min == 0) {
+                if (edit_mode == 0 && hour == 3 && min == 0) {
                     if (!trim_done_today && trim_sec != 0) {
                         if (trim_sec > 0 && sec == 0) {
                             sec = (uint8_t)trim_sec;
@@ -394,7 +396,7 @@ void main(void) {
                             trim_done_today = true;
                         }
                     }
-                } else {
+                } else if (hour != 3 || min != 0) {
                     trim_done_today = false;
                 }
             }
@@ -407,10 +409,23 @@ void main(void) {
             delay_ms(20);
             if ((read_buttons_raw() ^ btn_idle) & 0x01) {
                 click();
-                edit_mode = (edit_mode + 1) % 7;
-                if (edit_mode == 0) {
+                uint8_t next_mode = (edit_mode + 1) % 7;
+
+                /* Save edited time right when leaving hours/minutes setup (step 2 -> 3) */
+                if (edit_mode == 2 && next_mode == 3 && time_edited) {
                     ds1302_set_time(hour, min, sec);
-                    delay_ms(5);
+                    time_edited = false;
+                    poll_cnt = 6;
+                }
+
+                edit_mode = next_mode;
+
+                if (edit_mode == 0) {
+                    if (time_edited) {
+                        ds1302_set_time(hour, min, sec);
+                        time_edited = false;
+                        delay_ms(5);
+                    }
                     ds1302_save_settings(colon_enabled, night_start, night_end, night_bright, trim_sec);
                     poll_cnt = 6;
                 }
@@ -424,8 +439,8 @@ void main(void) {
         if (edit_mode > 0 && (btn_now & 0x02)) {
             if (plus_hold == 0 || (plus_hold >= 55 && ((plus_hold - 55) % 10) == 0)) {
                 click();
-                if (edit_mode == 1) hour = (hour + 1) % 24;
-                else if (edit_mode == 2) min = (min + 1) % 60;
+                if (edit_mode == 1) { hour = (hour + 1) % 24; time_edited = true; }
+                else if (edit_mode == 2) { min = (min + 1) % 60; time_edited = true; }
                 else if (edit_mode == 3) night_start = (night_start + 1) % 24;
                 else if (edit_mode == 4) night_end = (night_end + 1) % 24;
                 else if (edit_mode == 5) night_bright = (night_bright < 50) ? (night_bright + 1) : 1;
@@ -442,8 +457,8 @@ void main(void) {
         if (edit_mode > 0 && (btn_now & 0x04)) {
             if (minus_hold == 0 || (minus_hold >= 55 && ((minus_hold - 55) % 10) == 0)) {
                 click();
-                if (edit_mode == 1) hour = (hour == 0) ? 23 : hour - 1;
-                else if (edit_mode == 2) min = (min == 0) ? 59 : min - 1;
+                if (edit_mode == 1) { hour = (hour == 0) ? 23 : hour - 1; time_edited = true; }
+                else if (edit_mode == 2) { min = (min == 0) ? 59 : min - 1; time_edited = true; }
                 else if (edit_mode == 3) night_start = (night_start == 0) ? 23 : night_start - 1;
                 else if (edit_mode == 4) night_end = (night_end == 0) ? 23 : night_end - 1;
                 else if (edit_mode == 5) night_bright = (night_bright > 1) ? (night_bright - 1) : 50;
@@ -467,8 +482,11 @@ void main(void) {
                     click();
                     while ((read_buttons_raw() ^ btn_idle) & 0x08);
                     delay_ms(20);
-                    ds1302_set_time(hour, min, sec);
-                    delay_ms(5);
+                    if (time_edited) {
+                        ds1302_set_time(hour, min, sec);
+                        time_edited = false;
+                        delay_ms(5);
+                    }
                     ds1302_save_settings(colon_enabled, night_start, night_end, night_bright, trim_sec);
                     edit_mode = 0;
                     poll_cnt = 6;
