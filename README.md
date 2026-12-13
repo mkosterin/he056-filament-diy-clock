@@ -1,5 +1,6 @@
 # Custom Firmware for HE056 HIYEH Retro LED Filament Clock
 
+![HE056 DIY clock](pic/clock.png)<br>
 Open-source replacement firmware for the **HE056 HIYEH** 4-digit LED filament clock kit built around the **STC8G1K08** microcontroller, **DS1302** RTC, and **4 × SN74HC595N** shift registers.
 
 ## Why?
