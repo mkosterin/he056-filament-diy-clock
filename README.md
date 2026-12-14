@@ -7,8 +7,8 @@ Open-source replacement firmware for the **HE056 HIYEH** 4-digit LED filament cl
 
 After assembling this DIY clock kit, it turned out to have two separate issues that made it unusable out of the box:
 
-1. **Faulty Stock Firmware (10× Speed):** The pre-flashed STC8G1K08 ran in a stuck demo/fast-test mode—counting a full minute every **6 seconds**—while the seller refused to provide the corrected firmware. Since STC8G microcontrollers have hardware read-out protection enabled at the silicon level, dumping and patching the original binary was impossible, so this clean-room replacement firmware was written from scratch.
-2. **Crystal Overtone Oscillation:** Even with custom firmware reading time directly from the **DS1302**, the `32.768 kHz` watch crystal on the PCB lacked external load capacitance and tended to lock onto a ~10× overtone harmonic (~327 kHz) whenever an oscilloscope probe wasn't touching it. Soldering a **`22 pF` ceramic capacitor** between **DS1302 Pin 3 (`X2`)** and **Pin 4 (`GND`)** stabilized the oscillator at its fundamental `32.768 kHz` frequency.
+1. **Stock Firmware Limitations:** The pre-flashed stock firmware for the STC8G1K08 contained unnecessary and unwanted clutter functions (such as an alarm, date, and day-of-the-week display) while lacking a night mode. Because STC8G microcontrollers have hardware read-out protection enabled at the silicon level, dumping and patching the original binary was impossible, so a clean-room replacement firmware was written from scratch.
+2. **Crystal Overtone Oscillation (Clock Running 10× Too Fast):** Even with custom firmware reading time directly from the DS1302, the 32.768 kHz watch crystal on the PCB lacked external load capacitance and tended to lock onto a ~10× overtone harmonic (~327 kHz)—causing the clock to run exactly 10 times too fast (counting a full minute every 6 seconds) whenever an oscilloscope probe wasn't touching it. Soldering a 22 pF ceramic capacitor between DS1302 Pin 3 (X2) and Pin 4 (GND) stabilized the oscillator at its fundamental 32.768 kHz frequency.
 
 ---
 
